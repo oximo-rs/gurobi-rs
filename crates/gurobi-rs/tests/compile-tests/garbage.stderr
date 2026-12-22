@@ -2,32 +2,48 @@ error[E0277]: the trait bound `Expr: From<bool>` is not satisfied
  --> tests/compile-tests/garbage.rs:7:8
   |
 7 |     c!(x + y + 2*z + 1 <= 0 in 1..0);
-  |        ^ the trait `From<bool>` is not implemented for `Expr`
+  |        -^^^^^^^^^^^^^^^^^^^
+  |        |
+  |        the trait `From<bool>` is not implemented for `Expr`
+  |        required by a bound introduced by this call
   |
-  = help: the following other types implement trait `From<T>`:
-            `Expr` implements `From<&T>`
-            `Expr` implements `From<LinExpr>`
-            `Expr` implements `From<QuadExpr>`
-            `Expr` implements `From<Var>`
-            `Expr` implements `From<f32>`
-            `Expr` implements `From<f64>`
-            `Expr` implements `From<i16>`
-            `Expr` implements `From<i32>`
-          and $N others
+  = help: `Expr` implements trait `From<T>`:
+            From<&T>
+            From<LinExpr>
+            From<QuadExpr>
+            From<f32>
+            From<f64>
+            From<gurobi_rs::Var>
+            From<i16>
+            From<i32>
+            From<i64>
+            From<i8>
+            From<isize>
+            From<u16>
+            From<u32>
+            From<u64>
+            From<u8>
+            From<usize>
+  = note: required for `bool` to implement `Into<Expr>`
+note: required by a bound in `gurobi_rs::__into_expr`
+ --> src/expr.rs
+  |
+  | pub fn __into_expr<E: Into<Expr>>(e: E) -> Expr {
+  |                       ^^^^^^^^^^ required by this bound in `__into_expr`
 
-error[E0605]: non-primitive cast: `Var` as `f64`
+error[E0605]: non-primitive cast: `gurobi_rs::Var` as `f64`
  --> tests/compile-tests/garbage.rs:8:20
   |
 8 |     c!(z + y in 0..z);
   |                    ^ an `as` expression can only be used to convert between primitive types or to coerce to a specific trait object
 
-error[E0605]: non-primitive cast: `Var` as `f64`
+error[E0605]: non-primitive cast: `gurobi_rs::Var` as `f64`
   --> tests/compile-tests/garbage.rs:10:16
    |
 10 |     c!(y in x..z);
    |                ^ an `as` expression can only be used to convert between primitive types or to coerce to a specific trait object
 
-error[E0605]: non-primitive cast: `Var` as `f64`
+error[E0605]: non-primitive cast: `gurobi_rs::Var` as `f64`
   --> tests/compile-tests/garbage.rs:10:13
    |
 10 |     c!(y in x..z);
