@@ -108,7 +108,7 @@ use std::ptr::null;
 use crate::constants::{ERROR_CALLBACK, GRB_UNDEFINED, callback::*};
 use crate::constr::IneqExpr;
 use crate::ffi;
-use crate::util::{self, AsPtr};
+use crate::util;
 use crate::{Error, INFINITY, Model, Result, Status, Var}; // used for setting a partial solution in a callback
 
 /// The return type for callbacks, an alias of [`anyhow::Result`].
@@ -885,10 +885,7 @@ impl<'a> CbCtx<'a> {
     }
 
     pub fn proceed(&mut self) {
-        unsafe {
-            let model = self.model.as_mut_ptr();
-            ffi::GRBcbproceed(model);
-        }
+        unsafe { ffi::GRBcbproceed(self.cbdata) }
     }
 
     /// Retrieve node relaxation solution values at the current node.

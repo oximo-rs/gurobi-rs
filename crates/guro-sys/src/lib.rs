@@ -508,17 +508,13 @@ unsafe extern "C" {
     get_func_constr!(
         GRBgetgenconstrExp,
         GRBgetgenconstrLog,
-        GRBgetgenconstrLogistic
-    );
-
-    get_funca_constr!(
-        GRBgetgenconstrExpA,
-        GRBgetgenconstrLogA,
-        GRBgetgenconstrPow,
+        GRBgetgenconstrLogistic,
         GRBgetgenconstrSin,
         GRBgetgenconstrCos,
         GRBgetgenconstrTan
     );
+
+    get_funca_constr!(GRBgetgenconstrExpA, GRBgetgenconstrLogA, GRBgetgenconstrPow);
 
     pub fn GRBgetpwlobj(
         model: *mut GRBmodel,
@@ -912,7 +908,7 @@ unsafe extern "C" {
 
     pub fn GRBterminate(model: *mut GRBmodel);
 
-    pub fn GRBcbproceed(model: *mut GRBmodel);
+    pub fn GRBcbproceed(cbdata: *mut c_void);
 }
 
 // Error Handling
