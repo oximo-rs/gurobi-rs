@@ -120,6 +120,7 @@ pub type CbResult = anyhow::Result<()>;
 
 /// A callback location understood by Gurobi's advanced callback registration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 #[repr(i32)]
 pub enum CallbackLocation {
     /// Periodic polling callback.
@@ -142,6 +143,12 @@ pub enum CallbackLocation {
     MultiObj = MULTIOBJ,
     /// IIS computation callback.
     Iis = IIS,
+    /// (Gurobi 13+) Primal-dual hybrid gradient callback.
+    #[cfg(feature = "gurobi13")]
+    Pdhg = PDHG,
+    /// (Gurobi 13+) Nonlinear barrier callback.
+    #[cfg(feature = "gurobi13")]
+    NlBar = NLBAR,
 }
 
 /// A bit mask for Gurobi's advanced callback registration.
@@ -152,7 +159,12 @@ impl CallbackMask {
     /// No callback locations.
     pub const NONE: Self = Self(0);
     /// All callback locations currently exposed by this crate.
-    pub const ALL: Self = Self((1 << (IIS + 1)) - 1);
+    pub const ALL: Self = Self((1 << (Self::LAST + 1)) - 1);
+
+    #[cfg(feature = "gurobi13")]
+    const LAST: i32 = NLBAR;
+    #[cfg(not(feature = "gurobi13"))]
+    const LAST: i32 = IIS;
 
     /// Create a mask containing one callback location.
     #[must_use]
@@ -632,6 +644,37 @@ impl<'a> BarrierCtx<'a> {
     impl_getter! { compl_viol, f64, BARRIER, BARRIER_COMPL, "Complementarity violation for current barrier iterate." }
 }
 
+/// (Gurobi 13+) Callback context object during [`PDHG`](https://docs.gurobi.com/projects/optimizer/en/current/reference/numericcodes/callbacks.html).
+#[cfg(feature = "gurobi13")]
+pub struct PdhgCtx<'a>(CbCtx<'a>);
+#[cfg(feature = "gurobi13")]
+impl<'a> PdhgCtx<'a> {
+    impl_common! {}
+    impl_runtime! {}
+    impl_work! {}
+    impl_getter! { iter_cnt, i32, PDHG, PDHG_ITRCNT, "Current PDHG iteration count." }
+    impl_getter! { prim_obj, f64, PDHG, PDHG_PRIMOBJ, "Primal objective value for current PDHG iterate." }
+    impl_getter! { dual_obj, f64, PDHG, PDHG_DUALOBJ, "Dual objective value for current PDHG iterate." }
+    impl_getter! { prim_inf, f64, PDHG, PDHG_PRIMINF, "Primal infeasibility for current PDHG iterate." }
+    impl_getter! { dual_inf, f64, PDHG, PDHG_DUALINF, "Dual infeasibility for current PDHG iterate." }
+    impl_getter! { compl_viol, f64, PDHG, PDHG_COMPL, "Complementarity violation for current PDHG iterate." }
+}
+
+/// (Gurobi 13+) Callback context object during [`NLBAR`](https://docs.gurobi.com/projects/optimizer/en/current/reference/numericcodes/callbacks.html).
+#[cfg(feature = "gurobi13")]
+pub struct NlBarCtx<'a>(CbCtx<'a>);
+#[cfg(feature = "gurobi13")]
+impl<'a> NlBarCtx<'a> {
+    impl_common! {}
+    impl_runtime! {}
+    impl_work! {}
+    impl_getter! { iter_cnt, i32, NLBAR, NLBAR_ITRCNT, "Current nonlinear barrier iteration count." }
+    impl_getter! { prim_obj, f64, NLBAR, NLBAR_PRIMOBJ, "Primal objective value for current nonlinear barrier iterate." }
+    impl_getter! { prim_inf, f64, NLBAR, NLBAR_PRIMINF, "Primal infeasibility for current nonlinear barrier iterate." }
+    impl_getter! { dual_inf, f64, NLBAR, NLBAR_DUALINF, "Dual infeasibility for current nonlinear barrier iterate." }
+    impl_getter! { compl_viol, f64, NLBAR, NLBAR_COMPL, "Complementarity violation for current nonlinear barrier iterate." }
+}
+
 fn negative_int_to_none(val: i32) -> Option<u32> {
     if val < 0 { None } else { Some(val as u32) }
 }
@@ -763,6 +806,10 @@ pub enum Where<'a> {
     Barrier(BarrierCtx<'a>),
     MultiObj(MultiObjCtx<'a>),
     IIS(IISCtx<'a>),
+    #[cfg(feature = "gurobi13")]
+    Pdhg(PdhgCtx<'a>),
+    #[cfg(feature = "gurobi13")]
+    NlBar(NlBarCtx<'a>),
 }
 
 //
@@ -779,6 +826,10 @@ impl Where<'_> {
             BARRIER => Where::Barrier(BarrierCtx(ctx)),
             MULTIOBJ => Where::MultiObj(MultiObjCtx(ctx)),
             IIS => Where::IIS(IISCtx(ctx)),
+            #[cfg(feature = "gurobi13")]
+            PDHG => Where::Pdhg(PdhgCtx(ctx)),
+            #[cfg(feature = "gurobi13")]
+            NLBAR => Where::NlBar(NlBarCtx(ctx)),
             _ => {
                 return Err(Error::NotYetSupported(format!("WHERE = {}", ctx.where_raw)));
             }

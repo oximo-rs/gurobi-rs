@@ -22,4 +22,5 @@ anyhow = { workspace = true, optional = true }
 gurobi12 = []
 # Gurobi 13 shares the same env-creation ABI as 12, so it implies `gurobi12`.
 gurobi13 = ["gurobi12"]
+gurobi14 = ["gurobi13"]
 build_script_tests = ["anyhow"]

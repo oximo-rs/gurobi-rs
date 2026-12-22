@@ -1,5 +1,7 @@
 //! Gurobi 13 nonlinear expression-tree example.
 //!
+//! Gurobi 14 deprecates this kind of constraint, see the `nonlinear` example instead.
+//!
 //! Solves:
 //!   minimize y
 //!   subject to y = exp(x) + x^2,   x in [-2, 2],   y free
@@ -14,6 +16,8 @@
 //!   node 2  VARIABLE x   parent = 1
 //!   node 3  SQUARE       parent = 0
 //!   node 4  VARIABLE x   parent = 3
+
+#![allow(deprecated)]
 
 use gurobi_rs::Opcode;
 use gurobi_rs::prelude::*;

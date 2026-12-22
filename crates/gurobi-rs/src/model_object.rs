@@ -97,6 +97,12 @@ create_model_obj_ty!(SOS, sos, ffi::GRBdelsos,
 
  To interact with the attributes of a constraint, use [`Model::get_obj_attr`] and [`Model::set_obj_attr`]"
 );
+#[cfg(feature = "gurobi14")]
+create_model_obj_ty!(NLConstr, nlconstrs, ffi::GRBdelnlconstrs,
+"(Gurobi 14+) A nonlinear constraint added to a [`Model`]
+
+  To interact with the attributes of a constraint, use [`Model::get_obj_attr`] and [`Model::set_obj_attr`]"
+);
 
 #[derive(Debug, Clone, Copy, Eq, PartialEq)]
 enum IdxState {
@@ -197,6 +203,13 @@ impl<T: ModelObject> IdxManager<T> {
     /// Removed objects keep their index until an update compacts them, so they are counted.
     pub(crate) fn indexed_len(&self) -> usize {
         self.order.len() - self.pending
+    }
+
+    /// The object at a native index of the last updated model.
+    /// Pending objects come after all indexed ones and removed objects stay in place until an update.
+    #[cfg(feature = "gurobi14")]
+    pub(crate) fn at_index(&self, idx: usize) -> Option<T> {
+        self.order.get(idx).copied()
     }
 
     /// Mirroring Gurobi, which discards all pending modifications

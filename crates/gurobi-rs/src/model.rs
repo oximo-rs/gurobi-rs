@@ -83,6 +83,8 @@ pub struct Model {
     pub(crate) genconstrs: IdxManager<GenConstr>,
     pub(crate) qconstrs: IdxManager<QConstr>,
     pub(crate) sos: IdxManager<SOS>,
+    #[cfg(feature = "gurobi14")]
+    pub(crate) nlconstrs: IdxManager<NLConstr>,
 }
 
 macro_rules! impl_object_list_getter {
@@ -115,6 +117,7 @@ macro_rules! impl_func_constr {
         ///
         /// # Examples
         /// ```
+        /// # #![allow(deprecated)]
         /// # use gurobi_rs::prelude::*;
         /// let mut m = Model::new("model")?;
         /// let x = add_ctsvar!(m)?;
@@ -122,6 +125,10 @@ macro_rules! impl_func_constr {
         #[doc = concat!("m.", stringify!($fn_name), "(\"c1\", x, y, \"\")?;")]
         /// # Ok::<(), gurobi_rs::Error>(())
         /// ```
+        #[cfg_attr(
+            feature = "gurobi14",
+            deprecated(note = "use `Model::add_nlconstr`, writing `y = f(x)` as `f(x) - y = 0`")
+        )]
         pub fn $fn_name(&mut self, name: &str, x: Var, y: Var, options: &str) -> Result<GenConstr> {
             let constrname = CString::new(name)?;
             let x_idx = self.get_index_build(&x)?;
@@ -152,6 +159,7 @@ macro_rules! impl_funca_constr {
         ///
         /// # Examples
         /// ```
+        /// # #![allow(deprecated)]
         /// # use gurobi_rs::prelude::*;
         /// let mut m = Model::new("model")?;
         /// let x = add_ctsvar!(m)?;
@@ -160,6 +168,10 @@ macro_rules! impl_funca_constr {
         #[doc=concat!("m.", stringify!($fn_name), "(\"c1\", x, y, a, \"\")?;")]
         /// # Ok::<(), gurobi_rs::Error>(())
         /// ```
+        #[cfg_attr(
+            feature = "gurobi14",
+            deprecated(note = "use `Model::add_nlconstr`, writing `y = f(x)` as `f(x) - y = 0`")
+        )]
         pub fn $fn_name(
             &mut self,
             name: &str,
@@ -202,6 +214,18 @@ impl Model {
             || self.genconstrs.model_update_needed()
             || self.qconstrs.model_update_needed()
             || self.sos.model_update_needed()
+            || self.nlconstrs_update_needed()
+    }
+
+    #[cfg(feature = "gurobi14")]
+    fn nlconstrs_update_needed(&self) -> bool {
+        self.nlconstrs.model_update_needed()
+    }
+
+    #[cfg(not(feature = "gurobi14"))]
+    #[allow(clippy::unused_self)]
+    fn nlconstrs_update_needed(&self) -> bool {
+        false
     }
 
     fn build_idx_arrays_obj_obj<O1, O2, T>(
@@ -353,6 +377,8 @@ impl Model {
             genconstrs: IdxManager::new(id),
             qconstrs: IdxManager::new(id),
             sos: IdxManager::new(id),
+            #[cfg(feature = "gurobi14")]
+            nlconstrs: IdxManager::new(id),
         };
 
         let nvars = model.get_attr(attr::NumVars)?;
@@ -366,6 +392,11 @@ impl Model {
         model.genconstrs = IdxManager::new_with_existing_obj(id, ngenconstr as usize);
         model.qconstrs = IdxManager::new_with_existing_obj(id, nqconstr as usize);
         model.sos = IdxManager::new_with_existing_obj(id, sos as usize);
+        #[cfg(feature = "gurobi14")]
+        {
+            let nnlconstr = model.get_attr(attr::NumNLConstrs)?;
+            model.nlconstrs = IdxManager::new_with_existing_obj(id, nnlconstr as usize);
+        }
 
         Ok(model)
     }
@@ -511,6 +542,8 @@ impl Model {
         self.genconstrs.update();
         self.qconstrs.update();
         self.sos.update();
+        #[cfg(feature = "gurobi14")]
+        self.nlconstrs.update();
         self.check_apicall(unsafe { ffi::GRBupdatemodel(self.ptr) })?;
         Ok(())
     }
@@ -1477,6 +1510,10 @@ impl Model {
     /// m.add_genconstr_poly("c1", x, y, coeffs.to_vec(), "")?;
     /// # Ok::<(), gurobi_rs::Error>(())
     /// ```
+    #[cfg_attr(
+        feature = "gurobi14",
+        deprecated(note = "use `Model::add_nlconstr`, writing `y = f(x)` as `f(x) - y = 0`")
+    )]
     pub fn add_genconstr_poly(
         &mut self,
         name: &str,
@@ -1517,6 +1554,10 @@ impl Model {
     ///
     /// Wraps `GRBaddgenconstrNL`. See the Gurobi 13 manual for the full tree-encoding rules.
     #[cfg(feature = "gurobi13")]
+    #[cfg_attr(
+        feature = "gurobi14",
+        deprecated(note = "use `Model::add_nlconstr`, writing `y = f(x)` as `f(x) - y = 0`")
+    )]
     pub fn add_genconstr_nl(
         &mut self,
         name: &str,
@@ -1988,6 +2029,9 @@ impl Model {
     /// Because this requires setting a [`Var`] attribute (the `Obj` attribute), this method
     /// always triggers a model update.
     ///
+    /// This replaces the whole objective, including a nonlinear part set with
+    /// `Model::set_nl_objective` (Gurobi 14+).
+    ///
     /// # Errors
     /// - [`Error::ModelObjectPending`] if some variables haven't yet been added to the model.
     /// - [`Error::ModelObjectRemoved`] if some variables have been removed from the model.
@@ -2012,6 +2056,8 @@ impl Model {
         let vars = self.get_vars()?;
         crate::util::checked_count(vars.len())?;
         self.del_qpterms()?;
+        #[cfg(feature = "gurobi14")]
+        self.del_nl_objective()?;
         if let Some((qrow, qcol, qval)) = quadratic {
             self.add_qpterms_indices(&qrow, &qcol, &qval)?;
         }
@@ -2028,7 +2074,8 @@ impl Model {
     /// Replace the objective with `constant + sum(c*x) + sum(q*x*y)` without
     /// constructing coefficient maps. Coefficients use the polynomial convention.
     /// Duplicates are additive and omitted linear and quadratic coefficients are
-    /// cleared. Like [`Self::set_objective`], this first updates pending objects.
+    /// cleared, as is a nonlinear part (Gurobi 14+). Like [`Self::set_objective`],
+    /// this first updates pending objects.
     /// All handles and coefficient counts are validated before replacing values.
     /// Use [`Self::add_qpterms`] to add quadratic terms incrementally instead.
     ///
@@ -2054,6 +2101,8 @@ impl Model {
         let (qrow, qcol, qval) = self.build_idx_arrays_obj_obj(quadratic.into_iter())?;
         Self::sparse_count(qval.len())?;
         self.del_qpterms()?;
+        #[cfg(feature = "gurobi14")]
+        self.del_nl_objective()?;
         if !qval.is_empty() {
             self.add_qpterms_indices(&qrow, &qcol, &qval)?;
         }
@@ -2331,6 +2380,8 @@ impl Model {
         let n_old_vars = self.get_attr(attr::NumVars)? as usize;
         let n_old_constr = self.get_attr(attr::NumConstrs)? as usize;
         let n_old_genconstr = self.get_attr(attr::NumGenConstrs)? as usize;
+        #[cfg(feature = "gurobi14")]
+        let n_old_nlconstr = self.get_attr(attr::NumNLConstrs)?;
         let n_old_qconstr = self.get_attr(attr::NumQConstrs)? as usize;
 
         fn build_array<T, O>(
@@ -2390,6 +2441,8 @@ impl Model {
 
         let n_gencons = self.get_attr(attr::NumGenConstrs)? as usize;
         assert_eq!(n_gencons, n_old_genconstr);
+        #[cfg(feature = "gurobi14")]
+        assert_eq!(self.get_attr(attr::NumNLConstrs)?, n_old_nlconstr);
 
         let n_qcons = self.get_attr(attr::NumQConstrs)? as usize;
         assert!(n_qcons >= n_old_qconstr);
@@ -2475,6 +2528,10 @@ impl Model {
     impl_object_list_getter!(get_sos, SOS, sos, "SOS constraints");
 
     /// Remove a variable or constraint from the model.
+    ///
+    /// With Gurobi 14+, remove nonlinear constraints before the variables they use. Otherwise the
+    /// next [`Model::update`] or optimization returns an [`Error::FromAPI`], but the variable is
+    /// removed anyway. Later updates then succeed, although the constraint is no longer valid.
     pub fn remove<O: ModelObject>(&mut self, item: O) -> Result<()> {
         let lazy = self.update_mode_lazy()?;
         let im = O::idx_manager_mut(self);
@@ -2656,6 +2713,8 @@ impl Model {
         self.genconstrs.discard_pending();
         self.qconstrs.discard_pending();
         self.sos.discard_pending();
+        #[cfg(feature = "gurobi14")]
+        self.nlconstrs.discard_pending();
     }
 }
 
@@ -2851,6 +2910,12 @@ impl std::convert::From<AsyncModel> for Model {
         model.0
     }
 }
+
+#[cfg(feature = "gurobi14")]
+#[path = "model/nonlinear.rs"]
+mod nonlinear;
+#[cfg(feature = "gurobi14")]
+pub use nonlinear::{NLExprTree, NLNode};
 
 #[path = "model/raw_csr.rs"]
 mod raw_csr;

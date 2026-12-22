@@ -1,0 +1,1 @@
+The number of nonlinear constraints in the model.

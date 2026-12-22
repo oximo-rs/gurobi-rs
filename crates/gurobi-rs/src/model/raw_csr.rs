@@ -267,7 +267,6 @@ impl Model {
                 beg.as_ptr(),
                 as_ptr_or_null(ind),
                 as_ptr_or_null(val),
-
                 // `ConstrSense` is `repr(u8)`.
                 sense.as_ptr().cast::<ffi::c_char>(),
                 rhs.as_ptr(),
@@ -409,12 +408,10 @@ impl Model {
                 as_ptr_or_null(vbeg),
                 as_ptr_or_null(vind),
                 as_ptr_or_null(vval),
-
                 // A null obj equals all-zero coef.
                 as_ptr_or_null(obj),
                 lb.as_ptr(),
                 ub.as_ptr(),
-
                 // `VarType` is `repr(u8)`.
                 vtype.as_ptr().cast::<ffi::c_char>(),
                 names_ptr(names.as_ref()),
@@ -484,6 +481,10 @@ impl Model {
     ///   columns.
     /// - [`Error::FromAPI`] if a Gurobi API error occurs.
     #[cfg(feature = "gurobi13")]
+    #[cfg_attr(
+        feature = "gurobi14",
+        deprecated(note = "use `Model::add_nlconstr`, writing `y = f(x)` as `f(x) - y = 0`")
+    )]
     pub fn add_genconstr_nl_raw(
         &mut self,
         name: &CStr,

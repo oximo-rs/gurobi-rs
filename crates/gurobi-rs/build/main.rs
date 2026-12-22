@@ -107,6 +107,7 @@ enum ObjType {
     GenConstr,
     QConstr,
     SOS,
+    NLConstr,
 }
 
 impl FromStr for ObjType {
@@ -119,9 +120,11 @@ impl FromStr for ObjType {
             "gconstr" => ObjType::GenConstr,
             "qconstr" => ObjType::QConstr,
             "sos" => ObjType::SOS,
+            "nlconstr" => ObjType::NLConstr,
             _ => {
                 return Err(ParseError::Otype(
-                    "expected `model`, `var`, `constr`, `gconstr`, `qconstr` or `sos`".to_string(),
+                    "expected `model`, `var`, `constr`, `gconstr`, `qconstr`, `sos` or `nlconstr`"
+                        .to_string(),
                 ));
             }
         };
@@ -136,6 +139,14 @@ impl ObjType {
 
     fn needs_objattr_impl(self) -> bool {
         !matches!(self, ObjType::Model)
+    }
+
+    /// The versions in which the object type itself exists.
+    fn availability(self) -> Availability {
+        match self {
+            ObjType::NLConstr => Availability::Gurobi14,
+            _ => Availability::All,
+        }
     }
 }
 
@@ -214,6 +225,7 @@ pub fn docstring_filepath(name: &str) -> String {
 enum Availability {
     All,
     Gurobi13,
+    Gurobi14,
 }
 
 impl Availability {
@@ -221,6 +233,7 @@ impl Availability {
         match value.unwrap_or_default() {
             "" => Ok(Self::All),
             "gurobi13" => Ok(Self::Gurobi13),
+            "gurobi14" => Ok(Self::Gurobi14),
             value => anyhow::bail!("unsupported feature requirement {value:?}"),
         }
     }
@@ -229,6 +242,7 @@ impl Availability {
         match self {
             Self::All => TokenStream::new(),
             Self::Gurobi13 => quote!(#[cfg(feature = "gurobi13")]),
+            Self::Gurobi14 => quote!(#[cfg(feature = "gurobi14")]),
         }
     }
 }
@@ -429,16 +443,20 @@ mod attrs {
         }
     }
 
-    fn add_dtype_marker_impl(ts: &mut TokenStream, target: &Ident, d: DataType) {
+    fn add_dtype_marker_impl(ts: &mut TokenStream, target: &Ident, d: DataType, o: ObjType) {
         let ident = format_ident!("{}Attr", d.ident_fragment().unwrap());
+        let cfg = o.availability().cfg_attr();
         ts.extend(quote! {
+          #cfg
           impl #ident for #target {}
         });
     }
 
     fn add_otype_marker_impl(ts: &mut TokenStream, target: &Ident, o: ObjType) {
         let ident = o.obj_ident();
+        let cfg = o.availability().cfg_attr();
         ts.extend(quote! {
+          #cfg
           impl ObjAttr for #target {
             type Obj = #ident;
           }
@@ -453,7 +471,9 @@ mod attrs {
         members: &[EnumMember],
     ) -> anyhow::Result<()> {
         let variants = members.iter().map(gen_variant);
+        let cfg = o.availability().cfg_attr();
         ts.extend(quote! {
+          #cfg
           #[derive(Debug, Copy, Clone, Eq, PartialEq, Hash, FromCStr, AsCStr)]
           pub enum #ident {
             #(
@@ -463,7 +483,7 @@ mod attrs {
         });
 
         if !matches!(d, DataType::Custom) {
-            add_dtype_marker_impl(ts, ident, d);
+            add_dtype_marker_impl(ts, ident, d, o);
         } else {
             assert_eq!(members.len(), 1);
         }
@@ -482,6 +502,8 @@ mod attrs {
         let mut ts = quote! {
           use cstr_enum::*;
           use super::{IntAttr, CharAttr, StrAttr, DoubleAttr, ObjAttr, Var, Constr, GenConstr, QConstr, SOS};
+          #[cfg(feature = "gurobi14")]
+          use super::NLConstr;
         };
 
         for (ident, (o, d, members)) in enums {
@@ -489,15 +511,21 @@ mod attrs {
         }
 
         let exports: Vec<_> = enums.keys().collect();
+        let cfgs: Vec<_> = enums
+            .values()
+            .map(|(o, _, _)| o.availability().cfg_attr())
+            .collect();
         ts.extend(quote! {
           pub(super) mod enum_exports {
             #(
+              #cfgs
               pub use super::{#exports};
             )*
           }
 
           pub mod variant_exports {
             #(
+              #cfgs
               pub use super::#exports::*;
             )*
           }

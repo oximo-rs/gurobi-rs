@@ -124,6 +124,9 @@ mod tests {
             ("libgurobi990.so", Some("gurobi990")),
             ("libgurobi0.so", Some("gurobi0")),
             ("libgurobi990_light.so", None),
+            ("libgurobi140.so", Some("gurobi140")),
+            ("libgurobi140_light.so", None),
+            ("libgurobi.so.14.0.0", None),
             ("libGurobiJni95.so", None),
         ] {
             let result = DEFAULT_AFFIXES.match_path_for_libname(name.as_ref());
@@ -137,6 +140,7 @@ mod tests {
             ("gurobi110.lib", Some("gurobi110")),
             ("gurobi950.lib", Some("gurobi950")),
             ("gurobi1.lib", Some("gurobi1")),
+            ("gurobi140.lib", Some("gurobi140")),
             ("gurobi1300655506.lib", Some("gurobi1300655506")),
             ("gurobi-javadoc.jar", None),
             ("gurobi.jar", None),

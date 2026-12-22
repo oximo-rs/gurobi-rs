@@ -1,4 +1,4 @@
-"""Scraper for the Gurobi 13 documentation site.
+"""Scraper for the Gurobi 13 and 14 documentation site.
 
 The Gurobi 13 reference manual lives at https://docs.gurobi.com/projects/optimizer/en/current/
 and uses a Sphinx-style DOM (one `<section id="...">` per item).
@@ -18,6 +18,9 @@ import aiohttp
 from bs4 import BeautifulSoup, Tag
 
 CACHE_DIR = Path("cache")
+
+# subdirectory of CACHE_DIR, set to "v14" by the --gurobi14 flag
+cache_version = "v13"
 
 GUROBI_REF_MAN_URL = urllib.parse.urlparse(
     "https://docs.gurobi.com/projects/optimizer/en/current/reference/"
@@ -39,6 +42,7 @@ _OTYPES_BY_PAGE = {
     "batch": "batch",
     "constraintgeneral": "gconstr",
     "constraintlinear": "constr",
+    "constraintnonlinear": "nlconstr",
     "constraintquadratic": "qconstr",
     "model": "model",
     "multiobjective": "model",
@@ -54,7 +58,7 @@ def get_url(path: str) -> str:
 
 
 async def fetch_html(session: aiohttp.ClientSession, path: str) -> str:
-    cache_path = CACHE_DIR / "v13" / path
+    cache_path = CACHE_DIR / cache_version / path
     if cache_path.exists():
         return cache_path.read_text(encoding="utf-8")
     url = get_url(path)

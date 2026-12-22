@@ -22,6 +22,10 @@ pub mod callback {
     #[allow(dead_code)]
     pub const MULTIOBJ: i32 = 8;
     pub const IIS: i32 = 9;
+    #[cfg(feature = "gurobi13")]
+    pub const PDHG: i32 = 10;
+    #[cfg(feature = "gurobi13")]
+    pub const NLBAR: i32 = 11;
 
     pub const PRE_COLDEL: i32 = 1000;
     pub const PRE_ROWDEL: i32 = 1001;
@@ -82,11 +86,11 @@ pub mod callback {
     pub const MULTIOBJ_SOLCNT: i32 = 8002;
     #[allow(dead_code)]
     pub const MULTIOBJ_SOL: i32 = 8003;
-    pub const MULTIOBJ_STATUS: i32 = 8004;
+    pub const MULTIOBJ_ITRCNT: i32 = 8004;
     pub const MULTIOBJ_OBJBST: i32 = 8005;
     pub const MULTIOBJ_OBJBND: i32 = 8006;
-    pub const MULTIOBJ_MIPGAP: i32 = 8007;
-    pub const MULTIOBJ_ITRCNT: i32 = 8008;
+    pub const MULTIOBJ_STATUS: i32 = 8007;
+    pub const MULTIOBJ_MIPGAP: i32 = 8008;
     pub const MULTIOBJ_NODCNT: i32 = 8009;
     pub const MULTIOBJ_NODLFT: i32 = 8010;
     pub const MULTIOBJ_RUNTIME: i32 = 8011;
@@ -98,6 +102,30 @@ pub mod callback {
     pub const IIS_BOUNDMIN: i32 = 9004;
     pub const IIS_BOUNDMAX: i32 = 9005;
     pub const IIS_BOUNDGUESS: i32 = 9006;
+
+    #[cfg(feature = "gurobi13")]
+    pub const PDHG_ITRCNT: i32 = 10001;
+    #[cfg(feature = "gurobi13")]
+    pub const PDHG_PRIMOBJ: i32 = 10002;
+    #[cfg(feature = "gurobi13")]
+    pub const PDHG_DUALOBJ: i32 = 10003;
+    #[cfg(feature = "gurobi13")]
+    pub const PDHG_PRIMINF: i32 = 10004;
+    #[cfg(feature = "gurobi13")]
+    pub const PDHG_DUALINF: i32 = 10005;
+    #[cfg(feature = "gurobi13")]
+    pub const PDHG_COMPL: i32 = 10006;
+
+    #[cfg(feature = "gurobi13")]
+    pub const NLBAR_ITRCNT: i32 = 11001;
+    #[cfg(feature = "gurobi13")]
+    pub const NLBAR_PRIMOBJ: i32 = 11002;
+    #[cfg(feature = "gurobi13")]
+    pub const NLBAR_PRIMINF: i32 = 11003;
+    #[cfg(feature = "gurobi13")]
+    pub const NLBAR_DUALINF: i32 = 11004;
+    #[cfg(feature = "gurobi13")]
+    pub const NLBAR_COMPL: i32 = 11005;
 }
 
 /// Gurobi variable types (see [manual](https://docs.gurobi.com/projects/optimizer/en/current/reference/))
@@ -348,6 +376,9 @@ pub enum GenConstrType {
     ///
     /// A few options are available: the 0-norm, 1-norm, 2-norm, and infinity-norm.
     Norm,
+    /// (Gurobi 12+) $y = f(x_1, \ldots, x_k)$, where $f$ is given by an expression tree.
+    #[cfg(any(feature = "gurobi12", feature = "gurobi13"))]
+    Nl,
     /// An indicator constraint $y = f \rightarrow a^Tx \leq b$ states that
     /// if the binary indicator variable $y$ is equal to $f$ in a given solution, where $f \in \{0,1\}$,
     /// then the linear constraint $a^Tx \leq b$ has to be satisfied.
@@ -374,8 +405,6 @@ pub enum GenConstrType {
     NaturalLog,
     /// $y = \log_a(x)$, where $a > 0$ is the base for the logarithmic function
     Log,
-    /// $y = \frac{1}{1 + exp(-x)}$ or $y = \frac{1}{1 + e^{-x}}$
-    Logistic,
     /// $y = x^a$, where $x \geq 0$ for any $a$ and $x > 0$ for $a < 0$
     Pow,
     /// $y = \sin(x)$
@@ -384,15 +413,109 @@ pub enum GenConstrType {
     Cos,
     /// $y = \tan(x)$
     Tan,
+    /// $y = \frac{1}{1 + exp(-x)}$ or $y = \frac{1}{1 + e^{-x}}$
+    Logistic,
+}
+
+impl GenConstrType {
+    const ALL: &'static [GenConstrType] = &[
+        GenConstrType::Max,
+        GenConstrType::Min,
+        GenConstrType::Abs,
+        GenConstrType::And,
+        GenConstrType::Or,
+        GenConstrType::Norm,
+        #[cfg(any(feature = "gurobi12", feature = "gurobi13"))]
+        GenConstrType::Nl,
+        GenConstrType::Indicator,
+        GenConstrType::Pwl,
+        GenConstrType::Polynomial,
+        GenConstrType::NaturalExp,
+        GenConstrType::Exp,
+        GenConstrType::NaturalLog,
+        GenConstrType::Log,
+        GenConstrType::Pow,
+        GenConstrType::Sin,
+        GenConstrType::Cos,
+        GenConstrType::Tan,
+        GenConstrType::Logistic,
+    ];
 }
 
 impl TryFrom<i32> for GenConstrType {
     type Error = String;
     fn try_from(val: i32) -> std::result::Result<Self, Self::Error> {
-        match val {
-            1..=18 => Ok(unsafe { std::mem::transmute::<i32, GenConstrType>(val) }),
-            _ => Err("Invalid GenConstrType value, should be in [1,18]".to_string()),
+        Self::ALL
+            .iter()
+            .copied()
+            .find(|&ty| ty as i32 == val)
+            .ok_or_else(|| {
+                format!(
+                    "Invalid GenConstrType value {val}, should be in [0,{}]",
+                    Self::ALL.len() - 1
+                )
+            })
+    }
+}
+
+#[cfg(test)]
+mod genconstr_type_tests {
+    use super::GenConstrType;
+    use crate::prelude::*;
+    use crate::{ffi, util::AsPtr};
+
+    #[test]
+    #[allow(deprecated)]
+    fn codes_match_the_installed_library() -> crate::Result<()> {
+        use crate as gurobi_rs;
+        let mut m = Model::new("genconstr-types")?;
+        let x = add_ctsvar!(m)?;
+        let y = add_ctsvar!(m)?;
+        let b = add_binvar!(m)?;
+        let c = add_binvar!(m)?;
+        m.update()?;
+
+        m.add_genconstr_max("", y, [x], None)?;
+        m.add_genconstr_min("", y, [x], None)?;
+        m.add_genconstr_abs("", y, x)?;
+        m.add_genconstr_and("", b, [c])?;
+        m.add_genconstr_or("", b, [c])?;
+        m.add_genconstr_norm("", y, [x], Norm::L2)?;
+        #[cfg(feature = "gurobi13")]
+        m.add_genconstr_nl("", y, &[13, 1], &[-1.0, 0.0], &[-1, 0])?;
+        m.add_genconstr_indicator("", b, true, c!(x <= 1))?;
+        m.add_genconstr_pwl("", x, y, [(0.0, 0.0), (1.0, 1.0)])?;
+        m.add_genconstr_poly("", x, y, vec![1.0, 0.0], "")?;
+        m.add_genconstr_natural_exp("", x, y, "")?;
+        m.add_genconstr_exp("", x, y, 2.0, "")?;
+        m.add_genconstr_natural_log("", x, y, "")?;
+        m.add_genconstr_log("", x, y, 2.0, "")?;
+        m.add_genconstr_pow("", x, y, 2.0, "")?;
+        m.add_genconstr_sin("", x, y, "")?;
+        m.add_genconstr_cos("", x, y, "")?;
+        m.add_genconstr_tan("", x, y, "")?;
+        m.add_genconstr_logistic("", x, y, "")?;
+        m.update()?;
+
+        let expected = GenConstrType::ALL.iter().copied();
+        #[cfg(all(feature = "gurobi12", not(feature = "gurobi13")))]
+        let expected = expected.filter(|&ty| ty != GenConstrType::Nl);
+        let expected: Vec<i32> = expected.map(|ty| ty as i32).collect();
+
+        let mut codes = Vec::new();
+        for i in 0..m.get_attr(attr::NumGenConstrs)? {
+            let mut code = -1;
+            m.check_apicall(unsafe {
+                ffi::GRBgetintattrelement(m.as_mut_ptr(), c"GenConstrType".as_ptr(), i, &mut code)
+            })?;
+            assert_eq!(GenConstrType::try_from(code).map(|ty| ty as i32), Ok(code));
+            codes.push(code);
         }
+        assert_eq!(codes, expected);
+        assert!(GenConstrType::try_from(-1).is_err());
+        assert!(GenConstrType::try_from(GenConstrType::ALL.len() as i32).is_err());
+
+        Ok(())
     }
 }
 
@@ -400,8 +523,12 @@ impl TryFrom<i32> for GenConstrType {
 #[cfg(feature = "gurobi13")]
 pub const GRB_METHOD_PDHG: i32 = 6;
 
+/// Value for the `Method` parameter selecting the nonlinear barrier solver (Gurobi 14+).
+#[cfg(feature = "gurobi14")]
+pub const GRB_METHOD_NLBARRIER: i32 = 7;
+
 /// Nonlinear operation codes used to build the expression tree consumed by
-/// [`Model::add_genconstr_nl`](`crate::Model::add_genconstr_nl`).
+/// `Model::add_genconstr_nl` (Gurobi 13+) and `Model::add_nlconstr` (Gurobi 14+).
 #[repr(i32)]
 #[derive(Debug, Copy, Clone, Eq, PartialEq, Hash)]
 #[allow(missing_docs)]
@@ -427,6 +554,62 @@ pub enum Opcode {
     Tanh = 18,
     #[cfg(feature = "gurobi13")]
     SignPow = 19,
+}
+
+impl Opcode {
+    const ALL: &'static [Opcode] = &[
+        Opcode::Constant,
+        Opcode::Variable,
+        Opcode::Plus,
+        Opcode::Minus,
+        Opcode::Multiply,
+        Opcode::Divide,
+        Opcode::Uminus,
+        Opcode::Square,
+        Opcode::Sqrt,
+        Opcode::Sin,
+        Opcode::Cos,
+        Opcode::Tan,
+        Opcode::Pow,
+        Opcode::Exp,
+        Opcode::Log,
+        Opcode::Log2,
+        Opcode::Log10,
+        Opcode::Logistic,
+        Opcode::Tanh,
+        #[cfg(feature = "gurobi13")]
+        Opcode::SignPow,
+    ];
+}
+
+impl TryFrom<i32> for Opcode {
+    type Error = String;
+    fn try_from(val: i32) -> std::result::Result<Opcode, String> {
+        usize::try_from(val)
+            .ok()
+            .and_then(|i| Self::ALL.get(i).copied())
+            .ok_or_else(|| {
+                format!(
+                    "Invalid Opcode value {val}, should be in [0,{}]",
+                    Self::ALL.len() - 1
+                )
+            })
+    }
+}
+
+#[cfg(test)]
+mod opcode_tests {
+    use super::Opcode;
+
+    #[test]
+    fn codes_round_trip() {
+        for (code, &op) in Opcode::ALL.iter().enumerate() {
+            assert_eq!(op as usize, code);
+            assert_eq!(Opcode::try_from(code as i32), Ok(op));
+        }
+        assert!(Opcode::try_from(-1).is_err());
+        assert!(Opcode::try_from(Opcode::ALL.len() as i32).is_err());
+    }
 }
 
 /// Norm of the vector to use in [`Model::add_genconstr_norm`](`crate::Model::add_genconstr_norm`)

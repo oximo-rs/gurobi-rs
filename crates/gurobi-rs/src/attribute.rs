@@ -258,31 +258,39 @@ impl ObjAttrGet<Var, VarType> for VarVTypeAttr {
     impl_obj_get_custom! { VarType, 0i8, ffi::GRBgetcharattrelement, ffi::GRBgetcharattrlist}
 }
 
-impl ObjAttrSet<Constr, c_char> for ConstrSenseAttr {
-    impl_obj_set! { c_char, 0i8, ffi::GRBsetcharattrelement, ffi::GRBsetcharattrlist }
+macro_rules! impl_constr_sense_attr {
+    ($attr:ty, $obj:ty) => {
+        impl ObjAttrSet<$obj, c_char> for $attr {
+            impl_obj_set! { c_char, 0i8, ffi::GRBsetcharattrelement, ffi::GRBsetcharattrlist }
+        }
+
+        impl ObjAttrSet<$obj, ConstrSense> for $attr {
+            fn set(&self, model: &Model, idx: i32, val: ConstrSense) -> Result<()> {
+                self.set(model, idx, val as c_char)
+            }
+            fn set_batch<I: IntoIterator<Item = (Result<i32>, ConstrSense)>>(
+                &self,
+                model: &Model,
+                idx_val_pairs: I,
+            ) -> Result<()> {
+                self.set_batch(
+                    model,
+                    idx_val_pairs
+                        .into_iter()
+                        .map(|(idx, vt)| (idx, vt as c_char)),
+                )
+            }
+        }
+
+        impl ObjAttrGet<$obj, ConstrSense> for $attr {
+            impl_obj_get_custom! { ConstrSense, 0i8, ffi::GRBgetcharattrelement, ffi::GRBgetcharattrlist}
+        }
+    };
 }
 
-impl ObjAttrSet<Constr, ConstrSense> for ConstrSenseAttr {
-    fn set(&self, model: &Model, idx: i32, val: ConstrSense) -> Result<()> {
-        self.set(model, idx, val as c_char)
-    }
-    fn set_batch<I: IntoIterator<Item = (Result<i32>, ConstrSense)>>(
-        &self,
-        model: &Model,
-        idx_val_pairs: I,
-    ) -> Result<()> {
-        self.set_batch(
-            model,
-            idx_val_pairs
-                .into_iter()
-                .map(|(idx, vt)| (idx, vt as c_char)),
-        )
-    }
-}
-
-impl ObjAttrGet<Constr, ConstrSense> for ConstrSenseAttr {
-    impl_obj_get_custom! { ConstrSense, 0i8, ffi::GRBgetcharattrelement, ffi::GRBgetcharattrlist}
-}
+impl_constr_sense_attr! { ConstrSenseAttr, Constr }
+#[cfg(feature = "gurobi14")]
+impl_constr_sense_attr! { NLConstrNLCSenseAttr, NLConstr }
 
 /// From the Gurobi manual regarding string attributes:
 ///
@@ -563,6 +571,11 @@ mod tests {
         type Obj = SOS;
     }
 
+    #[cfg(feature = "gurobi14")]
+    impl ObjAttr for Attribute<NLConstr> {
+        type Obj = NLConstr;
+    }
+
     impl_model_attr! { Attribute<Model>, i32, i32::MIN, ffi::GRBgetintattr, ffi::GRBsetintattr }
     impl_model_attr! { Attribute<Model>, f64, f64::NAN, ffi::GRBgetdblattr, ffi::GRBsetdblattr }
 
@@ -598,6 +611,7 @@ mod tests {
                     let enabled = match line.next().unwrap_or_default() {
                         "" => true,
                         "gurobi13" => cfg!(feature = "gurobi13"),
+                        "gurobi14" => cfg!(feature = "gurobi14"),
                         feature => panic!("unsupported catalog feature: {feature}"),
                     };
                     assert_eq!(line.next(), None);
@@ -615,6 +629,11 @@ mod tests {
         let qconstraint = model.add_qconstr("", crate::c!(var * var >= 1))?;
 
         let sos = model.add_sos(vec![(x, 1.0), (y, 1.0)], SOSType::Ty1)?;
+        #[cfg(feature = "gurobi14")]
+        let nlconstraint = {
+            let tree = crate::NLExprTree::op(crate::Opcode::Exp, [var.into()]);
+            model.add_nlconstr("", &tree, ConstrSense::Less, 1e3)?
+        };
         model.optimize()?;
 
         let mut err_count = 0;
@@ -644,6 +663,13 @@ mod tests {
                 ("dbl", "sos") => Attribute::new(a).get::<f64>(&model, &sos),
                 ("int", "sos") => Attribute::new(a).get::<i32>(&model, &sos),
                 ("str", "sos") => Attribute::new(a).get::<String>(&model, &sos),
+
+                #[cfg(feature = "gurobi14")]
+                ("dbl", "nlconstr") => Attribute::new(a).get::<f64>(&model, &nlconstraint),
+                #[cfg(feature = "gurobi14")]
+                ("int", "nlconstr") => Attribute::new(a).get::<i32>(&model, &nlconstraint),
+                #[cfg(feature = "gurobi14")]
+                ("str", "nlconstr") => Attribute::new(a).get::<String>(&model, &nlconstraint),
 
                 ("dbl", "model") => Attribute::new(a).get_model::<f64>(&model),
                 ("int", "model") => Attribute::new(a).get_model::<i32>(&model),

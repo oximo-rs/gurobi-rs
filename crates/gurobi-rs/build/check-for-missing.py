@@ -46,10 +46,11 @@ async def print_missing(impl, session, kind, full_list, implemented):
 
 
 async def main(args):
-    if args.gurobi13:
+    if args.gurobi13 or args.gurobi14:
         import utils_v13 as impl
 
-        print("[check-for-missing] using v13 (Sphinx) scraper")
+        impl.cache_version = "v14" if args.gurobi14 else "v13"
+        print(f"[check-for-missing] using {impl.cache_version} (Sphinx) scraper")
     else:
         import utils as impl
 
@@ -87,6 +88,11 @@ if __name__ == "__main__":
         action="store_true",
         help="Use the new docs.gurobi.com Sphinx site (utils_v13). "
         "Default: legacy gurobi.com/documentation/11.0/refman (utils.py).",
+    )
+    parser.add_argument(
+        "--gurobi14",
+        action="store_true",
+        help="Like --gurobi13, with a separate page cache. The site serves the latest version.",
     )
     parser.add_argument(
         "--strict",
