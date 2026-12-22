@@ -71,6 +71,7 @@ fn pwl_genconstr() -> anyhow::Result<()> {
 #[test]
 /// Approach 2) General function constraint approach
 /// with auto PWL translation by Gurobi
+#[allow(deprecated)]
 fn function_genconstr() -> anyhow::Result<()> {
     let (mut model, [x, y, u, v]) = setup()?;
 

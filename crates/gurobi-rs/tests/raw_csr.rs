@@ -70,6 +70,7 @@ fn csr_ranges_return_slack_columns() -> gurobi_rs::Result<()> {
 
 #[cfg(feature = "gurobi13")]
 #[test]
+#[allow(deprecated)]
 fn raw_columns_quadratic_and_general_rows_use_native_indices() -> gurobi_rs::Result<()> {
     let env = environment()?;
     let mut model = Model::with_env("raw-columns", &env)?;
@@ -362,6 +363,7 @@ fn failed_native_adds_discard_pending_changes_on_both_sides() -> gurobi_rs::Resu
 
 #[cfg(feature = "gurobi13")]
 #[test]
+#[allow(deprecated)]
 fn nonlinear_trees_are_validated_before_native_calls() -> gurobi_rs::Result<()> {
     use gurobi_rs::Opcode::{Exp, Plus, Variable};
     let env = environment()?;
