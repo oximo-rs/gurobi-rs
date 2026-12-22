@@ -2720,6 +2720,9 @@ impl Model {
 
 impl Drop for Model {
     fn drop(&mut self) {
+        if crate::util::process_is_exiting() {
+            return;
+        }
         // Note: This method runs *before* the `drop()` method on the env inside the model
         // so we free the GRBModel before the GRBEnv, as per the Gurobi docs.
         unsafe { ffi::GRBfreemodel(self.ptr) };

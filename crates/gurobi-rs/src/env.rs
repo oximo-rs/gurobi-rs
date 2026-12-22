@@ -25,6 +25,9 @@ impl AsPtr for UserAllocEnv {
 impl Drop for UserAllocEnv {
     fn drop(&mut self) {
         debug_assert!(!self.ptr.is_null());
+        if util::process_is_exiting() {
+            return;
+        }
         unsafe { ffi::GRBfreeenv(self.ptr) };
         self.ptr = null_mut();
     }

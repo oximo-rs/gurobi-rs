@@ -17,6 +17,25 @@ pub(crate) unsafe fn copy_c_str(s: ffi::c_str) -> String {
     unsafe { CStr::from_ptr(s) }.to_string_lossy().into_owned() // to_string_lossy().into_owned() ALWAYS clones
 }
 
+/// Whether the process is shutting down, in which case Gurobi objects must not be freed.
+///
+/// On Windows, thread-local destructors also run during process exit, after all other threads have
+/// been killed. Freeing a Gurobi environment at that point waits forever for its worker threads.
+/// The operating system reclaims the resources instead.
+#[cfg(windows)]
+pub(crate) fn process_is_exiting() -> bool {
+    #[link(name = "ntdll")]
+    unsafe extern "system" {
+        fn RtlDllShutdownInProgress() -> u8;
+    }
+    unsafe { RtlDllShutdownInProgress() != 0 }
+}
+
+#[cfg(not(windows))]
+pub(crate) fn process_is_exiting() -> bool {
+    false
+}
+
 // FIXME: this needs to be re-done, as_mut_ptr should take &mut self,
 // but this will likely cause a bunch of breaking changes.
 pub(crate) trait AsPtr {
