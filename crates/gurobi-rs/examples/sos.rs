@@ -3,9 +3,9 @@ use gurobi_rs::prelude::*;
 fn main() -> gurobi_rs::Result<()> {
     let mut model = Model::new("sos")?;
 
-    let x0 = add_ctsvar!(model, name: "x0")?;
-    let x1 = add_ctsvar!(model, name: "x1")?;
-    let x2 = add_ctsvar!(model, name: "x2")?;
+    let x0 = add_ctsvar!(model, name: "x0", bounds: 0..1)?;
+    let x1 = add_ctsvar!(model, name: "x1", bounds: 0..1)?;
+    let x2 = add_ctsvar!(model, name: "x2", bounds: 0..2)?;
     model.update()?;
 
     model.set_objective(2 * x0 + x1 + x2, Maximize)?;

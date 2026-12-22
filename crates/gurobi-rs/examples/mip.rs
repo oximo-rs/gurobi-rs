@@ -9,7 +9,7 @@ fn main() -> gurobi_rs::Result<()> {
     let z = add_binvar!(model, name: "z")?;
     model.update()?;
 
-    model.set_objective(x + y + 2 * z, Minimize)?;
+    model.set_objective(2 * x + y + 2 * z, Minimize)?;
 
     model.add_constr("c0", c!(x + 2 * y + 3 * z <= 4))?;
     model.add_constr("c1", c!(x + y >= 1))?;
