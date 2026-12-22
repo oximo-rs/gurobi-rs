@@ -52,6 +52,11 @@ proc-macro2.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 
+[[test]]
+name = "process_exit"
+path = "tests/process_exit.rs"
+harness = false
+
 [[example]]
 name = "callback"
 path = "examples/callback.rs"
