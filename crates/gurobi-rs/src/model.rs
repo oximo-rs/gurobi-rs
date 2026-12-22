@@ -5,7 +5,7 @@ use std::path::Path;
 use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use fnv::FnvHashMap;
+use fnv::{FnvHashMap, FnvHashSet};
 
 use crate::attribute::{ModelAttrGet, ModelAttrSet, ObjAttrGet, ObjAttrSet};
 use crate::callback::{UserCallbackData, callback_wrapper};
@@ -1181,6 +1181,7 @@ impl Model {
     /// A MAX constraint $r = \max\{x_1,\ldots,x_n,c\}$ states that
     /// the resultant variable $r$ should be equal to the maximum of
     /// the operand variables $x_1,\ldots,x_n$ and the constant $c$.
+    /// If `constant` is `None`, only the operand variables are considered.
     ///
     /// # Examples
     /// ```
@@ -1205,7 +1206,7 @@ impl Model {
         let vars = crate::util::collect_indices(
             operand_vars.into_iter().map(|v| self.get_index_build(&v)),
         )?;
-        let constant = constant.unwrap_or_default();
+        let constant = constant.unwrap_or(-INFINITY);
 
         let lazy = self.update_mode_lazy()?;
         self.check_add_apicall(unsafe {
@@ -2004,15 +2005,20 @@ impl Model {
 
     /// Delete a list of general constraints from an existing model.
     ///
+    /// A constraint that is given more than once is deleted once. If an error is returned, no
+    /// constraints are deleted.
+    ///
     /// # Errors
-    /// TODO: is this actually the case?
-    /// - [`Error::ModelObjectPending`] if some variables haven't yet been added to the model.
-    /// - [`Error::ModelObjectRemoved`] if some variables have been removed from the model.
-    /// - [`Error::ModelObjectMismatch`] if some variables are from a different model.
+    /// - [`Error::ModelObjectPending`] if some constraints haven't yet been added to the model.
+    /// - [`Error::ModelObjectRemoved`] if some constraints have been removed from the model.
+    /// - [`Error::ModelObjectMismatch`] if some constraints are from a different model.
     /// - [`Error::FromAPI`] if a Gurobi API error occurs.
     pub fn del_genconstrs(&mut self, constrs: impl IntoIterator<Item = GenConstr>) -> Result<()> {
+        let mut seen = FnvHashSet::default();
+        let constrs: Vec<_> = constrs.into_iter().filter(|c| seen.insert(*c)).collect();
         let constr_indices =
-            crate::util::collect_indices(constrs.into_iter().map(|c| self.get_index_build(&c)))?;
+            crate::util::collect_indices(constrs.iter().map(|c| self.get_index(c)))?;
+        let lazy = self.update_mode_lazy()?;
 
         self.check_apicall(unsafe {
             ffi::GRBdelgenconstrs(
@@ -2022,6 +2028,9 @@ impl Model {
             )
         })?;
 
+        for constr in constrs {
+            self.genconstrs.remove(constr, lazy)?;
+        }
         Ok(())
     }
 
@@ -2446,7 +2455,7 @@ impl Model {
 
         let n_qcons = self.get_attr(attr::NumQConstrs)? as usize;
         assert!(n_qcons >= n_old_qconstr);
-        let new_qcons = (0..n_cons - n_old_constr)
+        let new_qcons = (0..n_qcons - n_old_qconstr)
             .map(|_| self.qconstrs.add_new(lazy))
             .collect();
 
