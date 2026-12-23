@@ -42,8 +42,8 @@ In this section, it is assumed Gurobi is installed at `/opt/gurobi/linux64`.
 It is recommended you use the environment variables for your system's linker to ensure Gurobi can be found.
 For example, on Linux systems this can be done by appending the path to the `lib` subfolder of the gurobi installation to `LIBRARY_PATH`.   For example, put
 
-```base
-export LIBRARY_PATH="LIBRARY_PATH:/opt/gurobi/linux64/lib"
+```bash
+export LIBRARY_PATH="$LIBRARY_PATH:/opt/gurobi/linux64/lib"
 ```
 
 in your `~/.profile` file.  You can also set this in a `PROJECT/.cargo/config.toml` file on per project basis (see the `[env]` [section](https://doc.rust-lang.org/cargo/reference/config.html)).
@@ -51,20 +51,20 @@ in your `~/.profile` file.  You can also set this in a `PROJECT/.cargo/config.to
 The other option is to set the environment variable `GUROBI_HOME` to the installation path of Gurobi
 (for example, `/opt/gurobi/linux64`).
 
-The Gurobi shared library will have the major and minor version of Gurobi in the library name.  For example, Gurobi 11.0.* will have a shared library file `libgurobi110.so`.  The `guro-sys` crate, which this crate depends on, will link against with `-lgurobi110`.  On Linux, we make an guess for the library name based on `GUROBI_HOME`.  If this guess is incorrect (or `GUROBI_HOME` is not set, or you are on Windows), you will need to set the `GUROBI_LIBNAME` environment variable.  For example, suppose you have the `LIBRARY_PATH` set to `/opt/gurobi1003/linux64/lib` (which contains `libgurobi100.so`), and `GUROBI_HOME` is **not set**.  Then, you would set `GUROBI_LIBNAME=gurobi100`, so that the correct `-lgurobi100` flag is emitted during compilation.
+The Gurobi shared library will have the major and minor version of Gurobi in the library name.  For example, Gurobi 11.0.* will have a shared library file `libgurobi110.so`.  The `guro-sys` crate, which this crate depends on, will link against with `-lgurobi110`.  On Linux and Windows, the library name is detected from the files in the `lib` subfolder of `GUROBI_HOME`.  If the detected name is incorrect (or `GUROBI_HOME` is not set, or you are on macOS), you will need to set the `GUROBI_LIBNAME` environment variable.  For example, suppose you have the `LIBRARY_PATH` set to `/opt/gurobi1003/linux64/lib` (which contains `libgurobi100.so`), and `GUROBI_HOME` is **not set**.  Then, you would set `GUROBI_LIBNAME=gurobi100`, so that the correct `-lgurobi100` flag is emitted during compilation.
 
 
 
 ### Running
 When running the compiled binaries or running tests, you may get
 ```bash
-error while loading shared libraries: libgurobi95.so: cannot open shared object file: No such file or directory
+error while loading shared libraries: libgurobi140.so: cannot open shared object file: No such file or directory
 ```
-In this case, you need to set the `LD_LIBRARY_PATH` (on Windows I believe this is called `PATH`) environment variable or embed the path to `libgurobi95.so` in the [rpath](https://en.wikipedia.org/wiki/Rpath) during compilation by supplying the appropriate linker flags in `RUSTFLAGS`.
+In this case, you need to set the `LD_LIBRARY_PATH` environment variable (on Windows, add the `bin` subfolder of the Gurobi installation to `PATH` instead) or embed the path to `libgurobi140.so` in the [rpath](https://en.wikipedia.org/wiki/Rpath) during compilation by supplying the appropriate linker flags in `RUSTFLAGS`.
 
-For the example below, suppose Gurobi is in the path `/opt/gurobi/linux64/lib/libgurobi95.so`.  You set `LD_LIBRARY_PATH` in the same manner as the `LIBRARY_PATH` variable, in your `~/.profile`:
+For the example below, suppose Gurobi is in the path `/opt/gurobi/linux64/lib/libgurobi140.so`.  You set `LD_LIBRARY_PATH` in the same manner as the `LIBRARY_PATH` variable, in your `~/.profile`:
 
-```base
+```bash
 export LD_LIBRARY_PATH="$LD_LIBRARY_PATH:/opt/gurobi/linux64/lib"
 ```
 
