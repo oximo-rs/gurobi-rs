@@ -9,12 +9,10 @@ use std::iter::IntoIterator;
 #[allow(unused_imports)] // false positive - used in macros
 use std::ptr::{null, null_mut};
 
-use cstr_enum::AsCStr;
-
 use crate::ffi;
 use crate::ffi::c_char;
 use crate::model_object::*;
-use crate::util::{AsPtr, copy_c_str};
+use crate::util::{AsCStr, AsPtr, copy_c_str};
 use crate::{ConstrSense, Model, ModelSense, Result, Status, VarType};
 
 #[allow(missing_docs)]

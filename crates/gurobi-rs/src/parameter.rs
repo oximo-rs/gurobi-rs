@@ -7,7 +7,7 @@ use std::ffi::{CStr, CString};
 use crate::Env;
 use crate::Result;
 use crate::ffi;
-use crate::util::{AsPtr, copy_c_str};
+use crate::util::{AsCStr, AsPtr, copy_c_str};
 
 #[allow(missing_docs)]
 mod param_enums {
@@ -20,7 +20,6 @@ pub use param_enums::enum_exports::*;
 pub use param_enums::variant_exports as param;
 
 use crate::constants::GRB_MAX_STRLEN;
-use cstr_enum::AsCStr;
 
 /// A queryable Gurobi parameter for a [`Model`](crate::Model) or [`Env`]
 pub trait ParamGet<V> {

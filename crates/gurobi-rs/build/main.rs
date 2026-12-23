@@ -1,12 +1,13 @@
 //! See the readme.md in this directory for an overview of this build script.
 use anyhow::Context;
 
-use proc_macro2::{Ident, TokenStream};
+use proc_macro2::{Ident, Literal, TokenStream};
 use quote::{format_ident, quote};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
+use std::ffi::CString;
 use std::fmt;
 use std::fmt::Write;
 use std::hash::Hash;
@@ -256,6 +257,30 @@ struct EnumMember {
 type ParameterEnums = HashMap<Ident, (DataType, Vec<EnumMember>)>;
 type AttributeEnums = HashMap<Ident, (ObjType, DataType, Vec<EnumMember>)>;
 
+fn impl_as_cstr(ident: &Ident, members: &[EnumMember]) -> TokenStream {
+    let arms = members.iter().map(|member| {
+        let variant = str_to_ident(&member.name);
+        let name = CString::new(member.name.as_str()).expect("names have no nul bytes");
+        let name = Literal::c_string(&name);
+        let cfg = member.availability.cfg_attr();
+        quote! {
+          #cfg
+          Self::#variant => #name
+        }
+    });
+    quote! {
+      impl AsCStr for #ident {
+        fn as_cstr(&self) -> &std::ffi::CStr {
+          match self {
+            #(
+              #arms
+            ),*
+          }
+        }
+      }
+    }
+}
+
 mod param {
     use super::*;
     pub(crate) fn parse_csv_row(
@@ -315,17 +340,18 @@ mod param {
     }
 
     fn gen_type(ts: &mut TokenStream, ident: &Ident, members: &[EnumMember]) -> anyhow::Result<()> {
-        let members = members.iter().map(gen_variant);
+        let variants = members.iter().map(gen_variant);
 
         let decl = quote! {
-          #[derive(Debug, Copy, Clone, Eq, PartialEq, Hash, FromCStr, AsCStr)]
+          #[derive(Debug, Copy, Clone, Eq, PartialEq, Hash)]
           pub enum #ident {
             #(
-              #members
+              #variants
             ),*
           }
         };
         ts.extend(decl);
+        ts.extend(impl_as_cstr(ident, members));
         Ok(())
     }
 
@@ -334,7 +360,7 @@ mod param {
         enums: &ParameterEnums,
     ) -> anyhow::Result<()> {
         let mut ts = quote! {
-          use cstr_enum::*;
+          use crate::util::AsCStr;
         };
 
         for (ident, (_, members)) in enums {
@@ -474,13 +500,15 @@ mod attrs {
         let cfg = o.availability().cfg_attr();
         ts.extend(quote! {
           #cfg
-          #[derive(Debug, Copy, Clone, Eq, PartialEq, Hash, FromCStr, AsCStr)]
+          #[derive(Debug, Copy, Clone, Eq, PartialEq, Hash)]
           pub enum #ident {
             #(
               #variants
             ),*
           }
         });
+        let as_cstr = impl_as_cstr(ident, members);
+        ts.extend(quote! { #cfg #as_cstr });
 
         if !matches!(d, DataType::Custom) {
             add_dtype_marker_impl(ts, ident, d, o);
@@ -500,7 +528,7 @@ mod attrs {
         enums: &AttributeEnums,
     ) -> anyhow::Result<()> {
         let mut ts = quote! {
-          use cstr_enum::*;
+          use crate::util::AsCStr;
           use super::{IntAttr, CharAttr, StrAttr, DoubleAttr, ObjAttr, Var, Constr, GenConstr, QConstr, SOS};
           #[cfg(feature = "gurobi14")]
           use super::NLConstr;

@@ -36,6 +36,11 @@ pub(crate) fn process_is_exiting() -> bool {
     false
 }
 
+pub trait AsCStr {
+    /// The name as a C string.
+    fn as_cstr(&self) -> &CStr;
+}
+
 // FIXME: this needs to be re-done, as_mut_ptr should take &mut self,
 // but this will likely cause a bunch of breaking changes.
 pub(crate) trait AsPtr {
