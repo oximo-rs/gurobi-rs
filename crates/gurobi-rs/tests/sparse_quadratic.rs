@@ -167,7 +167,10 @@ fn sparse_rows_preserve_senses_constants_and_duplicate_pairs() -> gurobi_rs::Res
             rhs,
         )?;
         model.update()?;
-        assert_eq!(model.get_obj_attr(attr::QCSense, &row)?, sense as i8);
+        assert_eq!(
+            model.get_obj_attr(attr::QCSense, &row)?,
+            sense as std::ffi::c_char
+        );
         assert_eq!(model.get_obj_attr(attr::QCRHS, &row)?, rhs + 5.0);
     }
     model.set_param(param::NonConvex, 2)?;
