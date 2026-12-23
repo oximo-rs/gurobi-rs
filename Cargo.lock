@@ -161,7 +161,6 @@ name = "gurobi-rs"
 version = "1.2.0"
 dependencies = [
  "anyhow",
- "cfg-if",
  "csv",
  "gag",
  "guro-sys",

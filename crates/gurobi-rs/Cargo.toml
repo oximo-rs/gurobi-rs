@@ -34,7 +34,6 @@ rustc-hash.workspace = true
 anyhow.workspace = true
 guro-sys = { workspace = true, optional = true }
 gurobi-macro.workspace = true
-cfg-if.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

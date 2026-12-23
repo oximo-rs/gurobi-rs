@@ -78,27 +78,42 @@
 #![warn(missing_docs)]
 #![warn(rustdoc::missing_crate_level_docs)]
 
-// The whole lib is wrapped in this cfg-if block, so in the likely scenario a user forgets to set a feature flag,
+// The whole lib is in this module, so in the likely scenario a user forgets to set a feature flag,
 // they only see a single, relevant error.
-cfg_if::cfg_if! {
-    if #[cfg(not(any(feature = "gurobi14", feature = "gurobi13", feature = "gurobi12", feature = "gurobi11", feature = "gurobi10")))] {
-        compile_error!(
-            concat!(
-                "The gurobi-rs crate requires one of the following feature flags to be set:\n",
-                "- gurobi14\n",
-                "- gurobi13\n",
-                "- gurobi12\n",
-                "- gurobi11\n",
-                "- gurobi10\n",
-                "The flag should match the major version of Gurobi, for example (in Cargo.toml):\n\n",
-                "gurobi-rs = {..., features = ['gurobi14']}\n\n",
-                "for Gurobi 14.X.\n\n",
-                "If multiple feature flags are set, the highest version one is used, i.e. ",
-                "setting gurobi14 and gurobi10 is equivalent to only setting gurobi14."
-            )
-        );
-    } else {
-        mod lib_impl;
-        pub use lib_impl::*;
-    }
-}
+#[cfg(any(
+    feature = "gurobi14",
+    feature = "gurobi13",
+    feature = "gurobi12",
+    feature = "gurobi11",
+    feature = "gurobi10"
+))]
+mod lib_impl;
+#[cfg(any(
+    feature = "gurobi14",
+    feature = "gurobi13",
+    feature = "gurobi12",
+    feature = "gurobi11",
+    feature = "gurobi10"
+))]
+pub use lib_impl::*;
+
+#[cfg(not(any(
+    feature = "gurobi14",
+    feature = "gurobi13",
+    feature = "gurobi12",
+    feature = "gurobi11",
+    feature = "gurobi10"
+)))]
+compile_error!(concat!(
+    "The gurobi-rs crate requires one of the following feature flags to be set:\n",
+    "- gurobi14\n",
+    "- gurobi13\n",
+    "- gurobi12\n",
+    "- gurobi11\n",
+    "- gurobi10\n",
+    "The flag should match the major version of Gurobi, for example (in Cargo.toml):\n\n",
+    "gurobi-rs = {..., features = ['gurobi14']}\n\n",
+    "for Gurobi 14.X.\n\n",
+    "If multiple feature flags are set, the highest version one is used, i.e. ",
+    "setting gurobi14 and gurobi10 is equivalent to only setting gurobi14."
+));
