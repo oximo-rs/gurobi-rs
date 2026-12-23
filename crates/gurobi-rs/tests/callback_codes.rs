@@ -88,7 +88,7 @@ fn pdhg_callback_reports_progress() -> anyhow::Result<()> {
     assert!(CallbackMask::ALL.contains(CallbackLocation::Pdhg));
 
     let (iters, primal, dual, prim_inf, dual_inf) = last.expect("no PDHG callback");
-    assert!(iters >= 0);
+    assert!(iters >= 0.0);
     assert!(primal.is_finite() && dual.is_finite());
     assert!(prim_inf >= 0.0 && dual_inf >= 0.0);
 

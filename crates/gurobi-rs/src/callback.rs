@@ -652,7 +652,7 @@ impl<'a> PdhgCtx<'a> {
     impl_common! {}
     impl_runtime! {}
     impl_work! {}
-    impl_getter! { iter_cnt, i32, PDHG, PDHG_ITRCNT, "Current PDHG iteration count." }
+    impl_getter! { iter_cnt, f64, PDHG, PDHG_ITRCNT, "Current PDHG iteration count." }
     impl_getter! { prim_obj, f64, PDHG, PDHG_PRIMOBJ, "Primal objective value for current PDHG iterate." }
     impl_getter! { dual_obj, f64, PDHG, PDHG_DUALOBJ, "Dual objective value for current PDHG iterate." }
     impl_getter! { prim_inf, f64, PDHG, PDHG_PRIMINF, "Primal infeasibility for current PDHG iterate." }
