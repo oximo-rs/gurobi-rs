@@ -124,6 +124,63 @@ fn raw_columns_quadratic_and_general_rows_use_native_indices() -> gurobi_rs::Res
     Ok(())
 }
 
+#[cfg(feature = "gurobi14")]
+#[test]
+fn raw_nonlinear_trees_match_the_handle_based_api() -> gurobi_rs::Result<()> {
+    let env = environment()?;
+    let mut model = Model::with_env("raw-nonlinear", &env)?;
+    let x = columns(&mut model, 2)?;
+    // exp(x1) - x0
+    let opcode = [
+        Opcode::Minus,
+        Opcode::Exp,
+        Opcode::Variable,
+        Opcode::Variable,
+    ]
+    .map(|o| o as i32);
+    let data = [-1.0, -1.0, 1.0, 0.0];
+    let parent = [-1, 0, 1, 0];
+    let exp = NLExprTree::op(Opcode::Exp, [x[1].into()]);
+    let tree = NLExprTree::op(Opcode::Minus, [exp, x[0].into()]);
+
+    let c = model.add_nlconstr_raw(c"nl", &opcode, &data, &parent, ConstrSense::Less, 3.0)?;
+    model.set_objective(2 * x[0], Maximize)?;
+    model.set_nl_objective_raw(&opcode, &data, &parent, Minimize)?;
+    model.update()?;
+    assert_eq!(model.get_nlconstrs()?, &[c]);
+    assert_eq!(model.get_nlconstr_tree(&c)?, tree);
+    assert_eq!(model.get_obj_attr(attr::NLCName, &c)?, "nl");
+    assert_eq!(model.get_obj_attr(attr::NLCRHS, &c)?, 3.0);
+    assert_eq!(model.get_obj_attr(attr::NLCSense, &c)?, ConstrSense::Less);
+    assert_eq!(model.get_nl_objective()?, Some(tree));
+    assert_eq!(model.get_obj_attr(attr::Obj, &x[0])?, 2.0);
+    assert!(matches!(model.get_attr(attr::ModelSense)?, Minimize));
+
+    let var = Opcode::Variable as i32;
+    let malformed: [(&[i32], &[f64], &[i32]); 6] = [
+        (&[], &[], &[]),
+        (&[var], &[], &[-1]),
+        (&[99], &[0.0], &[-1]),
+        (&[var], &[0.0], &[0]),
+        (&[var], &[2.0], &[-1]),
+        (&[var], &[0.5], &[-1]),
+    ];
+
+    for (opcode, data, parent) in malformed {
+        let row = model.add_nlconstr_raw(c"bad", opcode, data, parent, ConstrSense::Less, 0.0);
+        assert!(matches!(row, Err(gurobi_rs::Error::AlgebraicError(_))));
+        let objective = model.set_nl_objective_raw(opcode, data, parent, Minimize);
+        assert!(matches!(
+            objective,
+            Err(gurobi_rs::Error::AlgebraicError(_))
+        ));
+    }
+    model.update()?;
+    assert_eq!(model.get_attr(attr::NumNLConstrs)?, 1);
+
+    Ok(())
+}
+
 #[test]
 fn raw_uploads_reject_invalid_layouts_before_native_calls() -> gurobi_rs::Result<()> {
     let env = environment()?;

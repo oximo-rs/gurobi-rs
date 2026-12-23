@@ -511,6 +511,79 @@ impl Model {
         Ok(self.genconstrs.add_new(lazy))
     }
 
+    /// (Gurobi 14+) Add a nonlinear constraint `f(tree) sense rhs` whose `Variable`
+    /// nodes already hold native column indices in `data`.
+    ///
+    /// The tree uses the encoding of [`Model::add_genconstr_nl`]. See
+    /// [`Model::add_nlconstr`] for the handle-based equivalent.
+    ///
+    /// # Errors
+    /// - [`Error::AlgebraicError`] for inconsistent lengths, an empty or
+    ///   malformed tree, unknown opcodes, or column indices outside the indexed
+    ///   columns.
+    /// - [`Error::FromAPI`] if a Gurobi API error occurs.
+    #[cfg(feature = "gurobi14")]
+    pub fn add_nlconstr_raw(
+        &mut self,
+        name: &CStr,
+        opcode: &[i32],
+        data: &[f64],
+        parent: &[i32],
+        sense: ConstrSense,
+        rhs: f64,
+    ) -> Result<NLConstr> {
+        check_nl_tree(opcode, data, parent, self.raw_column_count())?;
+        let lazy = self.update_mode_lazy()?;
+        self.check_add_apicall(unsafe {
+            ffi::GRBaddnlconstr(
+                self.ptr,
+                Self::sparse_count(opcode.len())?,
+                opcode.as_ptr(),
+                data.as_ptr(),
+                parent.as_ptr(),
+                sense as u8 as ffi::c_char,
+                rhs,
+                name.as_ptr(),
+            )
+        })?;
+
+        Ok(self.nlconstrs.add_new(lazy))
+    }
+
+    /// (Gurobi 14+) Set the nonlinear part of the objective from a tree whose
+    /// `Variable` nodes already hold native column indices in `data`, and the
+    /// optimisation direction.
+    ///
+    /// The linear and quadratic terms and the constant are left unchanged, as in
+    /// [`Model::set_nl_objective`].
+    ///
+    /// # Errors
+    /// - [`Error::AlgebraicError`] for inconsistent lengths, an empty or
+    ///   malformed tree, unknown opcodes, or column indices outside the indexed
+    ///   columns.
+    /// - [`Error::FromAPI`] if a Gurobi API error occurs.
+    #[cfg(feature = "gurobi14")]
+    pub fn set_nl_objective_raw(
+        &mut self,
+        opcode: &[i32],
+        data: &[f64],
+        parent: &[i32],
+        sense: ModelSense,
+    ) -> Result<()> {
+        check_nl_tree(opcode, data, parent, self.raw_column_count())?;
+        self.check_apicall(unsafe {
+            ffi::GRBsetnlobj(
+                self.ptr,
+                Self::sparse_count(opcode.len())?,
+                opcode.as_ptr(),
+                data.as_ptr(),
+                parent.as_ptr(),
+            )
+        })?;
+
+        self.set_attr(attr::ModelSense, sense)
+    }
+
     /// Add `x[resvar] = min(x[args], constant)` by column index.
     ///
     /// # Errors
