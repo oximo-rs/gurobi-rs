@@ -5,7 +5,7 @@ use std::path::Path;
 use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use fnv::{FnvHashMap, FnvHashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::attribute::{ModelAttrGet, ModelAttrSet, ObjAttrGet, ObjAttrSet};
 use crate::callback::{UserCallbackData, callback_wrapper};
@@ -279,7 +279,7 @@ impl Model {
         cbeg: &mut Vec<ffi::c_int>,
         cind: &mut Vec<ffi::c_int>,
         cval: &mut Vec<f64>,
-        positions: &mut FnvHashMap<ffi::c_int, usize>,
+        positions: &mut FxHashMap<ffi::c_int, usize>,
     ) -> Result<()>
     where
         L: IntoIterator<Item = (Var, f64)>,
@@ -1081,7 +1081,7 @@ impl Model {
         let mut cind = Vec::new();
         let mut cval = Vec::new();
         let mut senses = Vec::with_capacity(nconstr);
-        let mut positions = FnvHashMap::default();
+        let mut positions = FxHashMap::default();
 
         for (n, linear, constant, sense, r) in constrs_with_names {
             crate::util::checked_next_count(names.len())?;
@@ -1830,7 +1830,7 @@ impl Model {
         let mut cbeg = Vec::with_capacity(nconstr);
         let mut cind = Vec::new();
         let mut cval = Vec::new();
-        let mut positions = FnvHashMap::default();
+        let mut positions = FxHashMap::default();
 
         for (n, linear, constant, lb, ub) in ranges_with_names {
             crate::util::checked_next_count(names.len())?;
@@ -2014,7 +2014,7 @@ impl Model {
     /// - [`Error::ModelObjectMismatch`] if some constraints are from a different model.
     /// - [`Error::FromAPI`] if a Gurobi API error occurs.
     pub fn del_genconstrs(&mut self, constrs: impl IntoIterator<Item = GenConstr>) -> Result<()> {
-        let mut seen = FnvHashSet::default();
+        let mut seen = FxHashSet::default();
         let constrs: Vec<_> = constrs.into_iter().filter(|c| seen.insert(*c)).collect();
         let constr_indices =
             crate::util::collect_indices(constrs.iter().map(|c| self.get_index(c)))?;

@@ -1,7 +1,7 @@
 #![allow(unused_doc_comments)]
-use fnv::FnvHashMap;
 use gurobi_rs::callback;
 use gurobi_rs::prelude::*;
+use rustc_hash::FxHashMap;
 use std::iter::IntoIterator;
 
 const N: usize = 29;
@@ -56,7 +56,7 @@ const TRAVEL_TIMES: [usize; N * N] = [
 /// Groups edges into subtours
 fn build_cycles(edges_used: impl IntoIterator<Item = (usize, usize)>) -> Vec<Vec<(usize, usize)>> {
     // Each node must have exactly 2 neighbours
-    let mut neighbours: FnvHashMap<usize, Vec<usize>> =
+    let mut neighbours: FxHashMap<usize, Vec<usize>> =
         (0..N).map(|i| (i, Vec::with_capacity(2))).collect();
     for (i, j) in edges_used {
         neighbours.get_mut(&i).unwrap().push(j);
@@ -110,7 +110,7 @@ fn build_cycles(edges_used: impl IntoIterator<Item = (usize, usize)>) -> Vec<Vec
 
 fn get_edges_used(
     model: &Model,
-    xvars: &FnvHashMap<(usize, usize), Var>,
+    xvars: &FxHashMap<(usize, usize), Var>,
 ) -> gurobi_rs::Result<Vec<(usize, usize)>> {
     let mut edges = Vec::with_capacity(N);
     for (e, var) in xvars {
@@ -123,12 +123,12 @@ fn get_edges_used(
 
 /// Callback object to separate subtour-elimination cuts
 struct SubtourElimination<'a> {
-    edge_vars: &'a FnvHashMap<(usize, usize), Var>,
+    edge_vars: &'a FxHashMap<(usize, usize), Var>,
     subtours_found: usize,
 }
 
 impl<'a> SubtourElimination<'a> {
-    pub fn new(edge_vars: &'a FnvHashMap<(usize, usize), Var>) -> SubtourElimination<'a> {
+    pub fn new(edge_vars: &'a FxHashMap<(usize, usize), Var>) -> SubtourElimination<'a> {
         SubtourElimination {
             edge_vars,
             subtours_found: 0,
@@ -202,7 +202,7 @@ fn main() -> gurobi_rs::Result<()> {
 
     // Define variables and node -> edges lookup
     let mut edges_by_node = vec![vec![]; N];
-    let mut x = FnvHashMap::default();
+    let mut x = FxHashMap::default();
     for i in 0..N {
         for j in i + 1..N {
             edges_by_node[i].push((i, j));

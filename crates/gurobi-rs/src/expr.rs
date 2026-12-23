@@ -1,7 +1,7 @@
 #![allow(clippy::many_single_char_names)]
 //! Algebraic expressions involving variables used to construct constraints and a helper trait for pretty-printing.
 
-use fnv::FnvHashMap;
+use rustc_hash::FxHashMap;
 use std::fmt;
 use std::fmt::Write;
 use std::iter::Sum;
@@ -41,7 +41,7 @@ impl Expr {
             QTerm(a, x, y) => Quad(QuadExpr::new()) + QTerm(a, x, y),
             Linear(e) => QuadExpr {
                 linexpr: e,
-                qcoeffs: FnvHashMap::default(),
+                qcoeffs: FxHashMap::default(),
             }
             .into(),
             Quad(_) => unreachable!(),
@@ -92,7 +92,7 @@ impl Default for Expr {
 /// [`Expr`] as arguments instead of `LinExpr`, so converting to `LinExpr` is rarely needed.
 #[derive(Debug, Clone, Default)]
 pub struct LinExpr {
-    coeff: FnvHashMap<Var, f64>,
+    coeff: FxHashMap<Var, f64>,
     offset: f64,
 }
 
@@ -105,7 +105,7 @@ pub struct LinExpr {
 #[derive(Debug, Clone, Default)]
 pub struct QuadExpr {
     linexpr: LinExpr,
-    qcoeffs: FnvHashMap<(Var, Var), f64>,
+    qcoeffs: FxHashMap<(Var, Var), f64>,
 }
 
 impl From<Var> for Expr {
@@ -181,7 +181,7 @@ impl LinExpr {
     }
 
     /// Decompose into variables, their coefficients and the offset, respectively.
-    pub fn into_parts(self) -> (FnvHashMap<Var, f64>, f64) {
+    pub fn into_parts(self) -> (FxHashMap<Var, f64>, f64) {
         (self.coeff, self.offset)
     }
 
@@ -224,7 +224,7 @@ impl QuadExpr {
     ///
     /// The quadratic terms are returned in a hashmap mapping the non-linear term to its coefficient.
     /// The terms are simplified so the hashmap contains at most one of `(x,y)` and `(y,x)`.
-    pub fn into_parts(self) -> (FnvHashMap<(Var, Var), f64>, LinExpr) {
+    pub fn into_parts(self) -> (FxHashMap<(Var, Var), f64>, LinExpr) {
         (self.qcoeffs, self.linexpr)
     }
 
@@ -371,7 +371,7 @@ impl Add for Expr {
             (QTerm(a, x1, x2), Linear(e)) => {
                 let mut e = QuadExpr {
                     linexpr: e,
-                    qcoeffs: FnvHashMap::default(),
+                    qcoeffs: FxHashMap::default(),
                 };
                 e.add_qterm(a, x1, x2);
                 e.into()

@@ -163,13 +163,13 @@ dependencies = [
  "anyhow",
  "cfg-if",
  "csv",
- "fnv",
  "gag",
  "guro-sys",
  "gurobi-macro",
  "proc-macro2",
  "proptest",
  "quote",
+ "rustc-hash",
  "serde",
  "serde_json",
  "trybuild",
@@ -337,6 +337,12 @@ name = "regex-syntax"
 version = "0.8.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d6f6ff9a378485b298a5286656da665ba74413d36db0979633275d2e708145d4"
+
+[[package]]
+name = "rustc-hash"
+version = "2.1.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2af34bff64b5830c0d8e220b4e63492bc310b6abc7a97cd7dd4e28899b98ffbf"
 
 [[package]]
 name = "rustix"

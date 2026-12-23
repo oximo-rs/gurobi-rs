@@ -29,9 +29,8 @@ features = ["gurobi14"]
 rustdoc-args = ["--html-in-header", "doc/katex-header.html"]
 
 [dependencies]
-fnv.workspace = true
+rustc-hash.workspace = true
 anyhow.workspace = true
-cstr-enum.workspace = true
 guro-sys = { workspace = true, optional = true }
 gurobi-macro.workspace = true
 cfg-if.workspace = true

@@ -1,4 +1,4 @@
-use fnv::FnvHashMap;
+use rustc_hash::FxHashMap;
 use std::fmt::Debug;
 use std::hash::Hash;
 
@@ -136,7 +136,7 @@ pub struct IdxManager<T: Hash + Eq> {
     model_id: u32,
     pending: usize,
     order: Vec<T>,
-    lookup: FnvHashMap<T, IdxState>,
+    lookup: FxHashMap<T, IdxState>,
 }
 
 impl<T: ModelObject> IdxManager<T> {
@@ -153,7 +153,7 @@ impl<T: ModelObject> IdxManager<T> {
 
     pub(crate) fn new(model_id: u32) -> IdxManager<T> {
         let order = Vec::new();
-        let lookup = FnvHashMap::default();
+        let lookup = FxHashMap::default();
         IdxManager {
             order,
             lookup,
